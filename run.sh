@@ -128,7 +128,13 @@ else
     pip3 install -r "$REQUIREMENTS_FILE" --break-system-packages >/dev/null 2>&1 || pip3 install -r "$REQUIREMENTS_FILE" >/dev/null 2>&1
 fi
 
-# 4. 启动应用
+# 4. 内存回收参数
+# 大文档转换会把进程堆撑到数 GB；限制 malloc arena 数量，并让释放的内存及时归还内核，
+# 避免任务结束后 RSS 长期驻留（收尾回收见 app.py 的 run_job）。
+export MALLOC_ARENA_MAX=2
+export MALLOC_TRIM_THRESHOLD_=131072
+
+# 5. 启动应用
 echo "正在启动 feishu_docget 服务..."
 export PYTHONPATH=$PYTHONPATH:.
 
