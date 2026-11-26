@@ -1073,6 +1073,19 @@ def update_job(job_id, **fields):
                 job['logs'] = logs[-200:]
         job.update(fields)
 
+def _release_conversion_memory():
+    """把大文档转换期间膨胀的堆尽快还给内核，避免进程 RSS 长期驻留。"""
+    try:
+        import ctypes
+        import ctypes.util
+        libc = ctypes.CDLL(ctypes.util.find_library('c') or 'libc.so.6')
+        trim = getattr(libc, 'malloc_trim', None)
+        if trim is not None:
+            trim(0)
+    except Exception:
+        pass
+
+
 def run_job(job_id, doc_url, template_name, table_style, delete_template=False, add_cover=False, client_ip='', check_stop_func=None, unordered_list_style='default', body_style=None, was_queued=False, image_style=None, ignore_mention=False, ignore_template_heading_num=False, table_config=None, margin_config=None, code_block_config=None, document_info=None, add_title=False, bot_config=None, user_open_id='', user_name='', title_align=None):
     try:
         logger.info(f"开始执行任务 {job_id}: {doc_url}")
@@ -1125,6 +1138,8 @@ def run_job(job_id, doc_url, template_name, table_style, delete_template=False, 
             logger.error('任务失败: ' + str(e))
             update_job(job_id, status='error', message=str(e))
             update_download_stat(base_dir, config, job_id, '错误', doc_url, ip_address=client_ip, user_name=user_name)
+    finally:
+        _release_conversion_memory()
 
 @app.errorhandler(404)
 def page_not_found(e):
